@@ -50,7 +50,7 @@ def send_pushover(title, message, url=None, url_title=None):
     }
     if url:
         payload["url"] = url
-        payload["url_title"] = url_title or "Flightradar24で開く"
+        payload["url_title"] = url_title or "Open in Flightradar24"
 
     res = requests.post(
         "https://api.pushover.net/1/messages.json", data=payload, timeout=10
@@ -69,9 +69,9 @@ def build_message(kind, dist, alt, f):
     heading_str = f"{heading}°" if heading is not None else "?"
 
     return (
-        f"[{kind}] 距離: {dist:.2f} nm / 高度: {alt:,} ft\n"
-        f"機種: {aircraft} / 速度: {speed} kt / 針路: {heading_str}\n"
-        f"路線: {route}"
+        f"[{kind}] DIST: {dist:.2f} nm / ALT: {alt:,} ft\n"
+        f"TYPE: {aircraft} / SPD: {speed} kt / HDG: {heading_str}\n"
+        f"RTE: {route}"
     )
 
 
@@ -120,7 +120,7 @@ def monitor_loop():
 
                 # 1nm以内：通過通知（未通知 or 接近通知済みなら昇格して通知）
                 if dist <= OVERHEAD_DIST_NM and prev_stage != "overhead":
-                    title = f"✈ 上空通過 ({OVERHEAD_DIST_NM:g}nm): {callsign}"
+                    title = f"✈ Flyover ({OVERHEAD_DIST_NM:g}nm): {callsign}"
                     msg = build_message("OVERHEAD", dist, alt, f)
                     fr24_url = f"https://www.flightradar24.com/{callsign}"
                     print(msg)
@@ -129,7 +129,7 @@ def monitor_loop():
 
                 # 3nm以内：接近通知（まだ何も送っていない場合のみ）
                 elif prev_stage is None:
-                    title = f"✈ 接近中 ({APPROACH_DIST_NM:g}nm): {callsign}"
+                    title = f"✈ Approaching ({APPROACH_DIST_NM:g}nm): {callsign}"
                     msg = build_message("APPROACH", dist, alt, f)
                     fr24_url = f"https://www.flightradar24.com/{callsign}"
                     print(msg)
