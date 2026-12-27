@@ -58,21 +58,20 @@ def send_pushover(title, message, url=None, url_title=None):
     res.raise_for_status()
 
 
-def build_message(kind, dist, alt, f):
-    route = (
-        f"{getattr(f, 'origin_airport_iata', None) or '?'} → "
-        f"{getattr(f, 'destination_airport_iata', None) or '?'}"
-    )
+def build_message(status, f):
     aircraft = getattr(f, "aircraft_code", None) or "Unknown"
-    speed = getattr(f, "ground_speed", None) or 0
+    alt = getattr(f, "altitude", None)
+    speed = getattr(f, "ground_speed", None)
     heading = getattr(f, "heading", None)
-    heading_str = f"{heading}°" if heading is not None else "?"
 
-    return (
-        f"[{kind}] DIST: {dist:.2f} nm / ALT: {alt:,} ft\n"
-        f"TYPE: {aircraft} / SPD: {speed} kt / HDG: {heading_str}\n"
-        f"RTE: {route}"
-    )
+    alt_str = f"{alt:,}ft" if alt is not None else "?ft"
+    speed_str = f"{speed}kt" if speed is not None else "?kt"
+    heading_str = f"{heading}°" if heading is not None else "?°"
+
+    line1 = aircraft
+    line2 = f"{alt_str} {speed_str} {heading_str}"
+    line3 = status
+    return f"{line1}\n{line2}\n{line3}"
 
 
 def monitor_loop():
@@ -115,24 +114,28 @@ def monitor_loop():
                     or getattr(f, "number", None)
                     or fid
                 )
+                origin = getattr(f, "origin_airport_iata", None) or "?"
+                dest = getattr(f, "destination_airport_iata", None) or "?"
+                fr24_url = f"https://www.flightradar24.com/{callsign}"
+
                 prev = notify_state.get(fid)
                 prev_stage = prev["stage"] if prev else None
 
                 # 1nm以内：通過通知（未通知 or 接近通知済みなら昇格して通知）
                 if dist <= OVERHEAD_DIST_NM and prev_stage != "overhead":
-                    title = f"✈ Flyover ({OVERHEAD_DIST_NM:g}nm): {callsign}"
-                    msg = build_message("OVERHEAD", dist, alt, f)
-                    fr24_url = f"https://www.flightradar24.com/{callsign}"
-                    print(msg)
+                    status = "Flyover"
+                    title = f"{callsign} {origin}→{dest}"
+                    msg = build_message(status, f)
+                    print(f"{title}\n{msg}")
                     send_pushover(title, msg, url=fr24_url)
                     notify_state[fid] = {"stage": "overhead", "updated_at": now}
 
                 # 3nm以内：接近通知（まだ何も送っていない場合のみ）
                 elif prev_stage is None:
-                    title = f"✈ Approaching ({APPROACH_DIST_NM:g}nm): {callsign}"
-                    msg = build_message("APPROACH", dist, alt, f)
-                    fr24_url = f"https://www.flightradar24.com/{callsign}"
-                    print(msg)
+                    status = "Approaching"
+                    title = f"{callsign} {origin}→{dest}"
+                    msg = build_message(status, f)
+                    print(f"{title}\n{msg}")
                     send_pushover(title, msg, url=fr24_url)
                     notify_state[fid] = {"stage": "approach", "updated_at": now}
 
